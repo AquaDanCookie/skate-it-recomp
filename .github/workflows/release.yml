@@ -1,0 +1,128 @@
+name: Release
+
+# The game can't be built here, because that needs the user's own disc. The jobs
+# compile the port against empty game functions, with the same tools the setup
+# uses, and package the setup for each platform.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Check and package for linux
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install build packages from the README
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 cmake ninja-build clang pkg-config libgl-dev libegl-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxkbcommon-dev libxtst-dev libwayland-dev wayland-protocols libdecor-0-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
+
+      - name: Compile without the game
+        run: |
+          cmake -S . -B build/stub -G Ninja -DSKATEIT_STUB_GUEST=ON \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          ninja -C build/stub skateit
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          name="skate-it-recomp-${GITHUB_REF_NAME//\//-}-x86_64-linux"
+          mkdir release
+          git archive --prefix="${name}/" HEAD ':!.github' ':!setup.bat' ':!setup.ps1' | gzip -9 > "release/${name}.tar.gz"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: release/*
+          if-no-files-found: error
+
+  windows:
+    name: Check and package for windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download the tools like the setup does
+        shell: powershell
+        run: ./setup.ps1 -ToolsOnly
+
+      - name: Compile without the game
+        shell: powershell
+        run: |
+          $t = "$PWD\toolchain"
+          $env:PATH = "$t\clang\llvm-mingw-20261215-ucrt-x86_64\bin;$t\cmake\cmake-4.5.2-windows-x86_64\bin;$t\ninja;$t\python;$env:SystemRoot\System32;$env:SystemRoot"
+          cmake -S . -B build/stub -G Ninja -DSKATEIT_STUB_GUEST=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DPython3_EXECUTABLE=$t\python\python.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          ninja -C build/stub skateit
+          if ($LASTEXITCODE) { exit 1 }
+          & "$t\python\python.exe" -I tools\build_game.py missing.iso
+          if ($LASTEXITCODE -ne 1) { exit 1 }
+          build\stub\skateit.exe --help
+          exit 0
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="skate-it-recomp-${GITHUB_REF_NAME//\//-}-x86_64-windows"
+          mkdir release
+          git archive --format=zip --prefix="${name}/" -o "release/${name}.zip" HEAD ':!.github' ':!setup.sh'
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Read notes from the changelog
+        run: |
+          set -euo pipefail
+          awk -v head="## [${GITHUB_REF_NAME#v}]" '
+            index($0, "## [") == 1 { on = (index($0, head) == 1); next }
+            on
+          ' CHANGELOG.md > changes.md
+          if ! grep -q '[^[:space:]]' changes.md; then
+            echo "CHANGELOG.md has no notes for ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+          { echo "## What's new"; cat changes.md; } > notes.md
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "Skate It Recomp ${GITHUB_REF_NAME}" \
+            --notes-file notes.md \
+            --generate-notes \
+            --verify-tag

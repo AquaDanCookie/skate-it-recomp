@@ -17,3 +17,8 @@ void write(int lvl, const char* fmt, ...)
 #define LOG_TRACE(...) do { if (::logging::level >= 4) ::logging::write(4, __VA_ARGS__); } while (0)
 
 [[noreturn]] void fatal(const char* fmt, ...);
+
+// Leaving the program. Call begin_exit once settings are saved: it ends the
+// process after 5 s if stopping the threads or the graphics driver hangs.
+void begin_exit();
+[[noreturn]] void finish_exit();

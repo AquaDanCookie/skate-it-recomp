@@ -185,8 +185,9 @@ PadState update(double now) {
                 LOG_INFO("script: quit");
                 config::save();
                 render::wait_screenshots();
+                begin_exit();
                 render::stop();
-                std::exit(0);
+                finish_exit();
             } else {
                 LOG_WARN("script: line %d: unknown command '%s'", c.line, op.c_str());
             }

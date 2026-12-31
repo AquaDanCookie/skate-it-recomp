@@ -2329,9 +2329,10 @@ bool poll_events() {
         if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
             LOG_INFO("window closed");
             config::save();
+            begin_exit();
             gx::stop_gpu_thread();
             shutdown();
-            exit(0);
+            finish_exit();
         }
         if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_F11 && !e.key.repeat) {
             config::s.fullscreen = !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN);

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] (2026-12-31)
+
+### Changed
+
+- The app icon is now the orange Skate It arrow.
+
 ## [1.0.0] (2026-12-31)
 
 First release. The download contains the build tools and the port's own code.

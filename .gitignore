@@ -20,6 +20,5 @@ skateit.exe
 # Downloaded tools and local files
 toolchain/
 external/
-dist/local/
 test-out/
 __pycache__/

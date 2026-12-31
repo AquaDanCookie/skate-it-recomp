@@ -119,11 +119,7 @@ endif()
 
 if(NOT SKATEIT_HEADLESS)
   # Window/taskbar icon: dist/skateit-recomp.png embedded as a byte array.
-  # An own icon in dist/local (not part of the repository) is used instead.
   set(ICON_DIR "${CMAKE_SOURCE_DIR}/dist")
-  if(EXISTS "${ICON_DIR}/local/skateit-recomp.png" AND EXISTS "${ICON_DIR}/local/skateit-recomp.ico")
-    set(ICON_DIR "${ICON_DIR}/local")
-  endif()
   set(ICON_PNG "${ICON_DIR}/skateit-recomp.png")
   set(ICON_CPP "${CMAKE_BINARY_DIR}/app_icon_data.cpp")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ICON_PNG}")

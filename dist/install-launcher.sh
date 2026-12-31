@@ -11,7 +11,6 @@ mkdir -p "$APPS"
 # particular) cache icons by name, so a changed image under the old name keeps
 # showing the old picture in the menu and taskbar until the cache is rebuilt.
 SRC="$ROOT/dist/skateit-recomp.png"
-[ -f "$ROOT/dist/local/skateit-recomp.png" ] && SRC="$ROOT/dist/local/skateit-recomp.png"
 HASH=$(cksum "$SRC" | cut -c1-8 | tr -d ' ')
 ICON="skateit-recomp-$HASH"
 # Remove icons installed by earlier versions of this script.

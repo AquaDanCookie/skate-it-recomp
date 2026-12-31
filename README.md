@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="dist/skateit-recomp.png?v=1" width="112" alt="Skate It Recomp icon">
+  <img src="dist/skateit-recomp.png?v=2" width="112" alt="Skate It Recomp icon">
 </p>
 
 <h1 align="center">Skate It Recomp</h1>

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1] (2027-01-01)
+
+### Fixed
+
+- RecompLauncher takes RVZ, WIA, WBFS and GCZ images as they are. It asked to make
+  a plain 4.7 GB copy of them first, and said a good RVZ was not a known dump.
+
 ## [1.1.0] (2027-01-01)
 
 ### Added

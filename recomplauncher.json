@@ -7,8 +7,8 @@
     {
       "id": "game",
       "role": "game",
-      "label": "Your copy of Skate It for the Wii, PAL release (RVSP69)",
-      "help": "A disc image (ISO, RVZ, WIA, WBFS, CISO or GCZ) or the folder of an extracted disc.",
+      "label": "Your copy of Skate It for the Wii, PAL release (RVSP69): .iso, .rvz, .wbfs, .wia, .gcz or .ciso",
+      "help": "A disc image, or the folder of an extracted disc.",
       "formats": [
         {
           "type": "file",
@@ -29,14 +29,7 @@
         "ids": [
           "RVSP69"
         ]
-      },
-      "dumps": [
-        {
-          "name": "Europe",
-          "size": 4699979776,
-          "crc32": "c4de2dd7"
-        }
-      ]
+      }
     }
   ],
   "start": {

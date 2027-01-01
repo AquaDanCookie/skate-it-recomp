@@ -102,7 +102,7 @@ jobs:
       - name: Run the setup without a disc
         shell: bash
         run: |
-          unzip -q *.zip -d app && cd app
+          7z x -oapp *.zip > /dev/null && cd app
           code=0
           ./skateit-recomp.exe --prepare --data "$PWD/data" > log.txt || code=$?
           cat log.txt

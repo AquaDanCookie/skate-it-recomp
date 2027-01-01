@@ -4,6 +4,10 @@
 #include <cstdint>
 #include <cstring>
 
+#if defined(SKATEIT_GUEST_MODULE) && !defined(_WIN32)
+#pragma GCC visibility push(hidden)  // direct calls inside the module
+#endif
+
 struct PPCFPR {
     union { double ps0; uint64_t u0; };
     union { double ps1; uint64_t u1; };
@@ -51,10 +55,17 @@ struct PPCSymbol {
     const char* name;
 };
 
+#ifdef SKATEIT_GAME_MODULE  // filled in when the game module is loaded
+extern const PPCFuncEntry* g_ppc_func_table;
+extern size_t g_ppc_func_count;
+extern const PPCSymbol* g_ppc_symbols;
+extern size_t g_ppc_symbol_count;
+#else
 extern const PPCFuncEntry g_ppc_func_table[];
 extern const size_t g_ppc_func_count;
 extern const PPCSymbol g_ppc_symbols[];
 extern const size_t g_ppc_symbol_count;
+#endif
 
 // Runtime services used by generated code.
 extern "C++" {
@@ -99,4 +110,9 @@ void mmio_w32(uint32_t addr, uint32_t v);
 void mmio_w64(uint32_t addr, uint64_t v);
 }
 
+#ifdef SKATEIT_GUEST_MODULE
+extern volatile uint32_t* g_irq_pending_ptr;
+#define g_irq_pending (*g_irq_pending_ptr)
+#else
 extern volatile uint32_t g_irq_pending;
+#endif

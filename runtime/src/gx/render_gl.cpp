@@ -71,6 +71,7 @@ namespace render {
 int g_scale = 2;
 bool g_widescreen = true;
 std::string g_dump_dir;
+std::string g_shader_cache = "shaders.cache";
 int g_dump_every = 60;
 
 namespace {
@@ -559,7 +560,6 @@ struct Program {
 };
 std::unordered_map<ProgKey, Program, ProgKeyHash> g_programs;
 uint64_t g_skipped_draws = 0;
-constexpr const char* kShaderCache = "shaders.cache";
 constexpr uint32_t kShaderCacheMagic = 0x31435353u ^ (uint32_t)sizeof(ProgKey) << 8;
 
 struct ShaderThread {
@@ -673,7 +673,7 @@ void stop_shader_thread() {
 }
 
 void remember_program(const ProgKey& key) {
-    FILE* f = fopen(kShaderCache, "ab");
+    FILE* f = fopen(g_shader_cache.c_str(), "ab");
     if (!f) return;
     fseek(f, 0, SEEK_END);
     if (ftell(f) == 0) fwrite(&kShaderCacheMagic, 4, 1, f);
@@ -682,7 +682,7 @@ void remember_program(const ProgKey& key) {
 }
 
 void load_shader_cache() {
-    FILE* f = fopen(kShaderCache, "rb");
+    FILE* f = fopen(g_shader_cache.c_str(), "rb");
     if (!f) return;
     uint32_t magic = 0;
     ProgKey key;
@@ -701,7 +701,7 @@ void load_shader_cache() {
         }
     }
     fclose(f);
-    if (!good) remove(kShaderCache);  // from another version
+    if (!good) remove(g_shader_cache.c_str());  // from another version
     LOG_INFO("render: %zu shaders from earlier sessions, compiling %s", n, background ? "in the background" : "now");
 }
 

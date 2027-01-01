@@ -6,8 +6,8 @@
 
 <p align="center">
   The Wii game Skate It as a native program for Linux and Windows, played with
-  a normal controller and Skate 3 style stick controls. You build it on your own
-  PC from your own copy of the disc. This repository contains no game code and
+  a normal controller and Skate 3 style stick controls. It builds the game on
+  your PC from your own copy of the disc. The download contains no game code and
   no game files.
 </p>
 
@@ -16,6 +16,10 @@
   <img alt="Python 3" src="https://emblem.xdan.cc/badge.svg?label=python&amp;message=3&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%23F06828&amp;icon=python">
   <img alt="Platform: Linux and Windows" src="https://emblem.xdan.cc/badge.svg?label=platform&amp;message=Linux%20%7C%20Windows&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%23F06828&amp;icon=linux">
   <img alt="License: MIT" src="https://emblem.xdan.cc/badge.svg?label=license&amp;message=MIT&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%23F06828&amp;icon=material-symbols:license">
+</p>
+
+<p align="center">
+  <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 </p>
 
 <p align="center">
@@ -30,11 +34,12 @@ Electronic Arts or Nintendo.
 
 ## You need your own game
 
-The game's code is translated to C++ and compiled on your PC, so nothing runs
-without a copy of the disc. Please dump your own, as described in
-the [guide from the Dolphin project](https://dolphin-emu.org/docs/guides/ripping-games/).
-Don't ask for the game here, and don't share what the build produces: the
-finished program contains the game's code.
+On the first start, the program translates the code on your disc to C++ and
+compiles it, so nothing runs without a copy of the disc. Please dump your own, as
+described in the
+[guide from the Dolphin project](https://dolphin-emu.org/docs/guides/ripping-games/).
+Don't ask for the game here, and don't share the data folder: it contains the
+game's files and code.
 
 - Only the PAL release works: game ID `RVSP69`, disc revision 0. Other regions
   contain different code. The setup checks this first.
@@ -56,54 +61,43 @@ finished program contains the game's code.
 ## Requirements
 
 - A 64-bit PC with OpenGL 3.3
-- About 6 GB of free space besides the disc image
+- Windows 10 or 11, or a Linux distribution with glibc 2.35 or newer (Ubuntu
+  22.04, Debian 12, Fedora 36)
+- About 5 GB of free space besides the disc image
 - A controller, or keyboard and mouse
 
 ## Install on Windows
 
-1. Download the `windows.zip` from the
+1. Download `windows-x64.zip` from the
    [latest release](https://github.com/AquaDanCookie/skate-it-recomp/releases/latest)
-   and unpack it.
-2. Double-click `setup.bat` and choose your disc image. Dropping the image, or the
-   extracted game folder, onto `setup.bat` works too.
-3. Start `skateit.exe`.
-
-The setup downloads Python, CMake, Ninja and Clang (about 250 MB) into the
-`toolchain` folder next to it. Nothing is installed on the PC, and you can delete
-that folder afterwards.
+   and unpack it into its own folder.
+2. Start `skateit-recomp.exe`.
+3. Choose your disc image, or drop it onto the window. The game starts when the
+   setup is done.
 
 ## Install on Linux
 
-Download the `linux.tar.gz` from the
-[latest release](https://github.com/AquaDanCookie/skate-it-recomp/releases/latest),
-or clone this repository. Install the build tools:
+1. Download `linux-x64.AppImage` from the
+   [latest release](https://github.com/AquaDanCookie/skate-it-recomp/releases/latest).
+2. Make it executable (`chmod +x skateit-recomp-*.AppImage`) and start it.
+3. Choose your disc image, or drop it onto the window.
 
-```sh
-# Arch, CachyOS
-sudo pacman -S --needed python cmake ninja clang sdl3
-# Fedora
-sudo dnf install python3 cmake ninja-build clang SDL3-devel
-```
+## The setup
 
-Clang has to be version 17 or newer. On Debian and Ubuntu, SDL3 is built along
-with the game and needs these packages:
+The setup runs once and takes about two minutes on a 6-core PC. It needs no
+internet connection and no administrator rights, and it doesn't install anything:
+the compiler is part of the download. After an update that changes the game's code
+it runs again by itself, without the disc image.
 
-```sh
-sudo apt install python3 cmake ninja-build clang pkg-config libgl-dev libegl-dev \
-  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-  libxkbcommon-dev libxtst-dev libwayland-dev wayland-protocols libdecor-0-dev \
-  libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
-```
+[RecompLauncher](https://recomplauncher.com) can do the same setup. It asks for
+your disc image and has the main settings on the game's page.
 
-Then build it from your disc image or extracted folder:
+The built game, your saves (`nand`), `skateit.ini` and the logs are in the `data`
+folder next to the program on Windows, in `~/.local/share/skateit-recomp` on
+Linux, and in the game's `recompdata` folder with RecompLauncher.
 
-```sh
-./setup.sh "Skate It.rvz"
-./dist/launch.sh
-```
-
-On a 6-core PC the setup takes about four minutes. If it runs out of memory, add
-`--jobs 2`. `dist/install-launcher.sh` adds the game to the application menu.
+Coming from version 1.0? Copy the `nand` folder and `skateit.ini` from your old
+folder into the data folder to keep your progress.
 
 ## Controls
 
@@ -145,8 +139,6 @@ Esc or RB + Start opens the menu. Changes are saved to `skateit.ini`.
 - **Controls** has the button prompts, deadzone, flick strength, late flips, the
   original trick pauses, how easily the skater falls, and rumble.
 
-Saves are in the `nand` folder.
-
 ## Known limitations
 
 - PAL release only.
@@ -154,7 +146,24 @@ Saves are in the `nand` folder.
 - Wii Remote speaker sound and the Balance Board are not emulated.
 - Menus are operated with a cursor, as on the Wii.
 - The Windows version has been run under Wine, not yet on a Windows PC.
-- Crashes: please attach `skateit.log` to an issue.
+- Crashes: please attach `logs/skateit.log` from the data folder to an issue.
+
+## Build from source
+
+With Python, CMake, Ninja, Clang 17 or newer and SDL3 installed, `setup.sh` builds
+a version with the game compiled in, which is the better one for working on the
+code. It also takes an extracted folder.
+
+```sh
+git clone https://github.com/AquaDanCookie/skate-it-recomp
+cd skate-it-recomp
+./setup.sh "Skate It.rvz"
+./dist/launch.sh
+```
+
+On Windows, drop the disc image onto `setup.bat`. It downloads the build tools into
+the `toolchain` folder first. The result contains the game's code, so please don't
+share it. How the download is made is in [docs/internals.md](docs/internals.md).
 
 ## How it works
 

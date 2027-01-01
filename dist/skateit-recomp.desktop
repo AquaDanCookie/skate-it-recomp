@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Skate It Recomp
+Comment=Run the native Skate It recompilation
+Exec=skateit-recomp
+Icon=skateit-recomp
+Categories=Game;
+StartupWMClass=skateit-recomp

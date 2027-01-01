@@ -178,12 +178,28 @@ saving screenshots, a WAV of the audio output and a one-frame GPU capture:
 tests/run_smoke.sh build/linux test-out
 ```
 
-The runtime can be compiled without a disc, which is what the automated builds
-do (`tools/stub_guest.py` stands in for the game's code):
+### The released program
+
+The releases hold no game code. `-DSKATEIT_GAME_MODULE=ON` builds the program on
+its own, without a disc:
 
 ```sh
-cmake -S . -B build/stub -G Ninja -DSKATEIT_STUB_GUEST=ON
+cmake -S . -B build/app -G Ninja -DSKATEIT_GAME_MODULE=ON
+ninja -C build/app
+python3 tools/package.py linux build/app/skateit-recomp out --version v0-test
 ```
+
+`tools/package.py` adds what the setup needs: the translator in `tools/`, Clang and
+LLD from llvm-mingw, Python and nodtool, each with a fixed checksum. On the first
+start, or with `--prepare --game=<disc>`, the program runs `tools/setup_game.py`.
+That extracts the disc, translates and compiles the game's code with the headers in
+`runtime/include`, and links it to `build/skateit.module` in the data folder. The
+program loads this module, and the two exchange their functions through the tables
+written by `tools/game_module.py`. `build-id.txt` is a checksum of everything that
+goes into the module; when it changes, the setup runs again.
+
+`--data <dir>` chooses the data folder. `recomplauncher.json` describes the setup
+and the settings to RecompLauncher and has to be in every release.
 
 Other CMake options: `-DGAME_DIR=<path>` points at another extracted disc,
 `-DSKATEIT_HEADLESS=ON` builds without window and audio,

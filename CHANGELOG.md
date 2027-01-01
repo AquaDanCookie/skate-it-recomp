@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0] (2027-01-01)
+
+### Added
+
+- The download is a ready program: a zip for Windows and an AppImage for Linux.
+  Start it, choose your disc image, and it builds the game and starts it. It is
+  packed with everything it needs, so there is nothing to install or download.
+- Support for RecompLauncher: setup from your disc image, the main settings on the
+  game's page, and fullscreen in its controller mode.
+
+### Changed
+
+- The setup takes about half as long.
+- Saves, settings and logs are in one data folder. To keep your progress from
+  version 1.0, copy the `nand` folder and `skateit.ini` into it. The README says
+  where it is.
+
 ## [1.0.1] (2026-12-31)
 
 ### Changed

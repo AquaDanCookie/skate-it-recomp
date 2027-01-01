@@ -19,6 +19,9 @@
 #include "config.h"
 #include "input_script.h"
 #include "boot.h"
+#ifdef SKATEIT_GAME_MODULE
+#include "game_setup.h"
+#endif
 #include "cpu.h"
 #include "gx/gx.h"
 #include "gx/render.h"
@@ -52,7 +55,13 @@ static void usage() {
             "  --fullscreen\n"
             "  --scale <n>      internal resolution multiplier (default 2)\n"
             "  --aspect <4:3|16:9>  display aspect (default 16:9)\n"
-            "  --log <0-4>      log level (default 2)\n");
+            "  --log <0-4>      log level (default 2)\n"
+#ifdef SKATEIT_GAME_MODULE
+            "  --data <dir>     folder for the built game, saves, settings and logs\n"
+            "  --prepare        only build the game from your disc, with --game\n"
+            "  --game <path>    disc image or extracted disc to build from\n"
+#endif
+    );
 }
 
 // Games compete with everything else running on the PC (browsers, recorders,
@@ -72,10 +81,18 @@ static void raise_priority() {
 }
 
 int main(int argc, char** argv) {
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) { usage(); return 0; }
+    }
+#ifdef SKATEIT_GAME_MODULE
+    if (int code = game_setup::start(argc, argv); code >= 0) return code;
+#endif
     std::string disc_root = "game/RVSP69";
     std::string nand_root = "nand";
     config::load("skateit.ini");
     bool fullscreen = config::s.fullscreen;
+    // RecompLauncher's controller mode is used on a TV or a Steam Deck.
+    if (const char* mode = getenv("RECOMPLAUNCHER_MODE"); mode && !strcmp(mode, "bigpicture")) fullscreen = true;
     bool open_menu = false;
     std::string script_path, shot_dir;
     for (int i = 1; i < argc; i++) {
@@ -92,7 +109,6 @@ int main(int argc, char** argv) {
         else if (a == "--dump-every" && i + 1 < argc) render::g_dump_every = std::max(1, atoi(argv[++i]));
         else if (a == "--aspect" && i + 1 < argc) config::s.aspect = std::string(argv[++i]) == "4:3" ? config::ASPECT_4_3 : config::ASPECT_16_9;
         else if (a == "--log" && i + 1 < argc) logging::level = atoi(argv[++i]);
-        else if (a == "-h" || a == "--help") { usage(); return 0; }
         else if (!a.empty() && a[0] != '-') disc_root = a;
         else { usage(); return 1; }
     }

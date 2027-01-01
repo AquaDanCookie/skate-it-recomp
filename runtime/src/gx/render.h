@@ -17,6 +17,7 @@ void flush();
 extern int g_scale;        // internal resolution multiplier
 extern bool g_widescreen;  // 16:9 presentation
 extern std::string g_dump_dir;  // debug: write presented frames here
+extern std::string g_shader_cache;  // list of the shaders used so far
 extern int g_dump_every;
 bool create_window(int width, int height, bool fullscreen);
 void present(uint32_t xfb_phys);

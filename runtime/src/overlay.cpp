@@ -265,6 +265,7 @@ void skate_style() {
     c[ImGuiCol_TitleBgActive] = rgb(kFill);
     c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrab] = rgb(kOrange);
     c[ImGuiCol_SliderGrabActive] = rgb(0xFF8A4C);
+    c[ImGuiCol_PlotHistogram] = rgb(kFill);  // progress bar
     c[ImGuiCol_Button] = rgb(kFrameHover);
     c[ImGuiCol_ButtonHovered] = rgb(kFillHover);
     c[ImGuiCol_ButtonActive] = rgb(kFill);

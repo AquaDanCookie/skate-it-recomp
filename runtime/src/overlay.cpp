@@ -1,8 +1,8 @@
 #include "overlay.h"
 
 #include <imgui.h>
-#include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlrenderer3.h>
 
 #include <atomic>
 #include <cstdio>
@@ -11,10 +11,14 @@
 #include <vector>
 
 #include "config.h"
+#include "gx/vk.h"
 #include "log.h"
 
+#include <imgui_impl_vulkan.h>
+#include <SDL3/SDL_vulkan.h>
+
 namespace render {
-void apply_settings();  // render_gl.cpp
+void apply_settings();  // render_vk.cpp
 }
 namespace audio {
 void apply_settings();  // audio_sdl.cpp
@@ -294,7 +298,9 @@ void skate_style() {
 
 }  // namespace
 
-void init(SDL_Window* window, void* gl_context) {
+static SDL_Renderer* g_setup_renderer = nullptr;
+
+static void create_context(SDL_Window* window) {
     g_window = window;
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -308,19 +314,71 @@ void init(SDL_Window* window, void* gl_context) {
     ImGuiStyle& st = ImGui::GetStyle();
     st.ScaleAllSizes(1.25f);
     io.FontGlobalScale = 1.25f;
-    ImGui_ImplSDL3_InitForOpenGL(window, gl_context);
-    ImGui_ImplOpenGL3_Init("#version 330");
+}
+
+static ImGui_ImplVulkan_PipelineInfo pipeline_info(int format) {
+    static VkFormat fmt;  // (the backend keeps the pointer)
+    fmt = (VkFormat)format;
+    ImGui_ImplVulkan_PipelineInfo pi{};
+    pi.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
+    pi.PipelineRenderingCreateInfo = {VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
+    pi.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
+    pi.PipelineRenderingCreateInfo.pColorAttachmentFormats = &fmt;
+    return pi;
+}
+
+void init(SDL_Window* window, int format, int frames) {
+    create_context(window);
+    ImGui_ImplSDL3_InitForVulkan(window);
+    ImGui_ImplVulkan_LoadFunctions(VK_API_VERSION_1_3, [](const char* name, void*) {
+        return ((PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr())(vk::instance, name);
+    });
+    ImGui_ImplVulkan_InitInfo vi{};
+    vi.ApiVersion = VK_API_VERSION_1_3;
+    vi.Instance = vk::instance;
+    vi.PhysicalDevice = vk::gpu;
+    vi.Device = vk::device;
+    vi.QueueFamily = vk::family;
+    vi.Queue = vk::show_queue.q;
+    vi.DescriptorPoolSize = 16;
+    vi.MinImageCount = vi.ImageCount = (uint32_t)frames;
+    vi.UseDynamicRendering = true;
+    vi.PipelineInfoMain = pipeline_info(format);
+    vi.CheckVkResultFn = [](VkResult r) { vk::check(r, "drawing the menu"); };
+    vi.MinAllocationSize = 1024 * 1024;
+    if (!ImGui_ImplVulkan_Init(&vi)) {
+        LOG_ERR("the settings menu could not be set up");
+        return;
+    }
     g_ready = true;
     g_hint_until = SDL_GetTicks() + 6000;
 }
 
+void set_format(int format) {
+    if (!g_ready) return;
+    ImGui_ImplVulkan_PipelineInfo pi = pipeline_info(format);
+    ImGui_ImplVulkan_CreateMainPipeline(&pi);
+}
+
+void init_setup(SDL_Window* window, SDL_Renderer* renderer) {
+    create_context(window);
+    g_setup_renderer = renderer;
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+    g_ready = true;
+}
+
 void shutdown() {
     if (!g_ready) return;
-    ImGui_ImplOpenGL3_Shutdown();
+    if (g_setup_renderer) ImGui_ImplSDLRenderer3_Shutdown();
+    else ImGui_ImplVulkan_Shutdown();
+    g_setup_renderer = nullptr;
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     g_ready = false;
 }
+
+void window_changed() { g_window_dirty = true; }
 
 void pump() {
     if (!g_window_dirty.exchange(false)) return;
@@ -358,12 +416,12 @@ void toggle() {
     LOG_DBG("overlay %s", g_open ? "open" : "closed");
 }
 
-void render() {
+void render(VkCommandBuffer commands) {
     if (!g_ready) return;
     bool hint = SDL_GetTicks() < g_hint_until;
     if (!g_open && !hint) return;
     std::lock_guard<std::mutex> lk(g_mutex);
-    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     const ImGuiViewport* vp = ImGui::GetMainViewport();
@@ -408,7 +466,7 @@ void render() {
         ImGui::End();
     }
     ImGui::Render();
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commands);
 }
 
 }  // namespace overlay

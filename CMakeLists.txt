@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.22.1)
 project(SkateItRecomp CXX C)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -112,12 +112,12 @@ else()
     runtime/src/flickit.cpp
     runtime/src/input_script.cpp
     runtime/src/overlay.cpp
-    runtime/src/gx/gl.cpp
+    runtime/src/gx/vk.cpp
     runtime/src/gx/texdecode.cpp
     runtime/src/gx/vtxload.cpp
     runtime/src/gx/shadergen.cpp
     runtime/src/gx/prompts.cpp
-    runtime/src/gx/render_gl.cpp)
+    runtime/src/gx/render_vk.cpp)
 endif()
 
 if(SKATEIT_GAME_MODULE)
@@ -165,8 +165,31 @@ if(NOT SKATEIT_HEADLESS)
   endif()
   target_link_libraries(skateit PRIVATE SDL3::SDL3)
 
-  # Dear ImGui for the settings menu.
+  # Vulkan headers, memory allocator and GLSL compiler for the renderer. The
+  # Vulkan library itself comes with the graphics driver and is loaded by SDL.
   include(FetchContent)
+  set(BUILD_SHARED_LIBS OFF)
+  set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+  set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+  set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+  set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+  set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+  set(ENABLE_PCH OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(vulkan_headers
+    URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
+    URL_HASH SHA256=e5c30210ffe513138552c12f5e3cc98224c9982df6ed93a4b7c76e7a8524ac1e)
+  FetchContent_Declare(vma
+    URL https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v3.5.0.tar.gz
+    URL_HASH SHA256=c5f3db848fca9cb9726b41f256cc3007773321fa92a86d1e0902e66474e8a9e3)
+  FetchContent_Declare(glslang
+    URL https://github.com/KhronosGroup/glslang/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
+    URL_HASH SHA256=c0e4fff6c3399ef024b01c26153763e31ac82306709c5fb02da43f37407d1e4c)
+  FetchContent_MakeAvailable(vulkan_headers vma glslang)
+  target_link_libraries(skateit PRIVATE Vulkan::Headers GPUOpen::VulkanMemoryAllocator
+    glslang::glslang glslang::glslang-default-resource-limits)
+
+  # Dear ImGui for the settings menu and the setup window.
   FetchContent_Declare(imgui
     URL https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.tar.gz
     URL_HASH SHA256=0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d)
@@ -177,9 +200,11 @@ if(NOT SKATEIT_HEADLESS)
     ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
+  target_compile_definitions(imgui PUBLIC IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
   target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
-  target_link_libraries(imgui PUBLIC SDL3::SDL3)
+  target_link_libraries(imgui PUBLIC SDL3::SDL3 Vulkan::Headers)
   target_link_libraries(skateit PRIVATE imgui)
 endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

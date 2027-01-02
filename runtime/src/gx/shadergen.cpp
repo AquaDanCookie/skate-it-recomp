@@ -22,7 +22,7 @@ struct Out {
 };
 
 const char* kUniformBlock = R"(
-layout(std140) uniform GX {
+layout(std140, set = 0, binding = 0) uniform GX {
     vec4 xf_mtx[64];
     vec4 xf_nrm[32];
     vec4 xf_post[64];
@@ -55,19 +55,21 @@ layout(std140) uniform GX {
 
 std::string vertex_shader(const VSKey& k) {
     Out o;
-    o("#version 330 core\n%s", kUniformBlock);
+    o("#version 450\n%s", kUniformBlock);
     // Every shader must compute bit-identical depth for the same vertices:
     // the game draws many surfaces in several passes (base, lightmap, shadow,
     // detail) with an EQUAL/LEQUAL depth test, and without this the compiler
     // may evaluate the position differently per shader, which shows up as
     // dark, blotchy or checkered z-fighting on those surfaces.
     o("invariant gl_Position;\n");
-    o("in vec3 a_pos;\nin vec3 a_nrm;\nin vec3 a_binrm;\nin vec3 a_tangent;\n");
-    o("in vec4 a_col0;\nin vec4 a_col1;\n");
-    o("in uvec4 a_mtx0;\nin uvec4 a_mtx1;\nin uvec4 a_mtx2;\n");
-    for (int i = 0; i < 8; i++) o("in vec2 a_tex%d;\n", i);
-    o("out vec4 v_col0;\nout vec4 v_col1;\n");
-    for (int i = 0; i < 8; i++) o("out vec3 v_tex%d;\n", i);
+    static const char* const attr[] = {"vec3 a_pos", "vec3 a_nrm", "vec3 a_binrm", "vec3 a_tangent", "vec4 a_col0",
+                                       "vec4 a_col1", "uvec4 a_mtx0", "uvec4 a_mtx1", "uvec4 a_mtx2"};
+    for (int i = 0; i < 9; i++) o("layout(location = %d) in %s;\n", i, attr[i]);
+    // Two texture coordinates per attribute: 16 attributes is all some GPUs have.
+    for (int i = 0; i < 4; i++) o("layout(location = %d) in vec4 a_texs%d;\n", A_TEX0 + i, i);
+    for (int i = 0; i < 8; i++) o("#define a_tex%d a_texs%d.%s\n", i, i / 2, i & 1 ? "zw" : "xy");
+    o("layout(location = 0) out vec4 v_col0;\nlayout(location = 1) out vec4 v_col1;\n");
+    for (int i = 0; i < 8; i++) o("layout(location = %d) out vec3 v_tex%d;\n", i + 2, i);
     o("\nvoid main() {\n");
     o("  int pi = int(a_mtx0.x);\n");
     o("  vec4 p = vec4(a_pos, 1.0);\n");
@@ -80,7 +82,7 @@ std::string vertex_shader(const VSKey& k) {
         o("  vec3 n = vec3(0.0, 0.0, 1.0);\n");
     }
     // Projection, then GX depth (24-bit window z = zoff + zscale * z/w) mapped
-    // to GL clip space. GL rows are EFB rows, so y is flipped.
+    // to clip space. The first picture row is y = -1, so y is flipped.
     o("  vec4 clip;\n");
     o("  if (proj[1].z == 0.0)\n");
     o("    clip = vec4(proj[0].x * vpos.x + proj[0].y * vpos.z, proj[0].z * vpos.y + proj[0].w * vpos.z,"
@@ -88,8 +90,8 @@ std::string vertex_shader(const VSKey& k) {
     o("  else\n");
     o("    clip = vec4(proj[0].x * vpos.x + proj[0].y, proj[0].z * vpos.y + proj[0].w,"
       " proj[1].x * vpos.z + proj[1].y, 1.0);\n");
-    o("  gl_Position = vec4(clip.x, -clip.y, 2.0 * (depth.y * clip.w + depth.x * clip.z) / 16777215.0 - clip.w,"
-      " clip.w);\n");
+    o("  gl_Position = vec4(clip.x, -clip.y, (depth.y * clip.w + depth.x * clip.z) / 16777215.0, clip.w);\n");
+    o("  gl_PointSize = 1.0;\n");
 
     // Vertex colors (missing colors read as white).
     o("  vec4 vc0 = %s;\n", (k.has_col & 1) ? "a_col0" : "vec4(1.0)");
@@ -256,10 +258,10 @@ std::string swizzle(const FSKey& k, uint32_t table) {
 
 std::string fragment_shader(const FSKey& k) {
     Out o;
-    o("#version 330 core\n%s", kUniformBlock);
-    for (int i = 0; i < 8; i++) o("uniform sampler2D s_tex%d;\n", i);
-    o("in vec4 v_col0;\nin vec4 v_col1;\n");
-    for (int i = 0; i < 8; i++) o("in vec3 v_tex%d;\n", i);
+    o("#version 450\n%s", kUniformBlock);
+    for (int i = 0; i < 8; i++) o("layout(set = 1, binding = %d) uniform sampler2D s_tex%d;\n", i, i);
+    o("layout(location = 0) in vec4 v_col0;\nlayout(location = 1) in vec4 v_col1;\n");
+    for (int i = 0; i < 8; i++) o("layout(location = %d) in vec3 v_tex%d;\n", i + 2, i);
     o("layout(location = 0, index = 0) out vec4 o_col;\n");
     o("layout(location = 0, index = 1) out vec4 o_blend;\n");
     o(R"(

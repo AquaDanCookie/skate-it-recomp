@@ -15,6 +15,11 @@
 //   shot <name>                   save the next presented frame as <shot-dir>/<name>.png
 //   log <text>                    write a marker to the log
 //   repeat <n> ... end            repeat the enclosed commands n times
+//   capture                       record the next frame draw by draw (see docs/internals.md)
+//   fpscap <n>                    change the FPS cap
+//   video <scale> <msaa> [vsync]  change the internal resolution, MSAA and VSync
+//   window <w> <h> [fullscreen]   change the window
+//   menu                          open or close the settings menu
 //   quit                          exit the program
 // Buttons: a b x y lb rb lt rt start back guide l3 r3 up down left right
 namespace input_script {

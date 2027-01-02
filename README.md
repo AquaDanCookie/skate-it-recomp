@@ -60,7 +60,8 @@ game's files and code.
 
 ## Requirements
 
-- A 64-bit PC with OpenGL 3.3
+- A 64-bit PC and a graphics card with Vulkan 1.3, such as a GeForce GTX 900,
+  Radeon RX 400 or newer, with a current driver
 - Windows 10 or 11, or a Linux distribution with glibc 2.35 or newer (Ubuntu
   22.04, Debian 12, Fedora 36)
 - About 5 GB of free space besides the disc image
@@ -170,7 +171,7 @@ share it. How the download is made is in [docs/internals.md](docs/internals.md).
 `tools/recomp.py` translates the PowerPC code in the disc's `main.dol` to C++,
 about 36,000 functions. The runtime in `runtime/` stands in for the console:
 memory, threads, the disc, saves, Wii Remotes, the audio mixer, and a renderer
-that turns the Wii's graphics commands into OpenGL. More about it is in
+that turns the Wii's graphics commands into Vulkan. More about it is in
 [docs/internals.md](docs/internals.md).
 
 ## Credits
@@ -181,6 +182,9 @@ that turns the Wii's graphics commands into OpenGL. More about it is in
 - [nod](https://github.com/encounter/nod) reads the disc images,
   [SDL](https://libsdl.org/) handles the window, sound and controllers, and
   [Dear ImGui](https://github.com/ocornut/imgui) draws the settings menu
+- [glslang](https://github.com/KhronosGroup/glslang) compiles the shaders and
+  [Vulkan Memory Allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator)
+  manages the graphics memory
 
 ## License
 

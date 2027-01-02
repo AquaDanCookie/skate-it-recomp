@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0] (unreleased)
+
+### Changed
+
+- The game is drawn with Vulkan instead of OpenGL. It needs a graphics card and
+  driver with Vulkan 1.3; the program says so at the start if yours has none.
+- Shaders are prepared by several threads at once. `shaders.cache` is made again
+  the first time you play.
+
 ## [1.1.1] (2027-01-01)
 
 ### Fixed

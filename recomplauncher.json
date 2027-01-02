@@ -513,18 +513,18 @@
     "windows": {
       "version": "10",
       "graphics": {
-        "opengl": "3.3"
+        "vulkan": "1.3"
       }
     },
     "linux": {
       "glibc": "2.35",
       "graphics": {
-        "opengl": "3.3"
+        "vulkan": "1.3"
       }
     },
     "minimum": {
       "os": "Windows 10 or 11, 64-bit, or a Linux distribution with glibc 2.35, such as Ubuntu 22.04",
-      "gpu": "A graphics card with OpenGL 3.3",
+      "gpu": "A graphics card with Vulkan 1.3, such as a GeForce GTX 900, Radeon RX 400 or newer",
       "storage": "5 GB besides your disc image"
     },
     "notes": "The setup compiles the game on your PC once, which takes a few minutes."

@@ -20,7 +20,7 @@ void pe_write16(uint32_t ofs, uint16_t v);
 void run_display_list(uint32_t phys, uint32_t size);
 
 // Render thread (cp.cpp): executes the command stream off the game thread.
-void start_gpu_thread();  // after the GL context exists
+void start_gpu_thread();  // after the renderer was created
 void stop_gpu_thread();
 bool threaded();
 uint64_t gpu_idle_ns();   // render thread: total time spent waiting for commands

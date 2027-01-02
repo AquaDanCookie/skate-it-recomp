@@ -29,7 +29,7 @@ void stop();
 void menu_poll();                 // game thread: keeps the menu cursor moving between game frames
 void set_blend_rate(double hz);  // gameplay: blend game frames up to this rate (0 = off); any thread
 double display_hz();  // refresh rate of the window's display (60 if unknown)  // finish and stop the render thread (before exiting)
-// Render thread (gx::start_gpu_thread): takes / releases the GL context.
+// Start and end of the render thread (gx::start_gpu_thread).
 void gpu_thread_begin();
 void gpu_thread_end();
 

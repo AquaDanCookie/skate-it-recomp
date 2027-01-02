@@ -2,6 +2,7 @@
 #include "gx/render.h"
 #include "gx/gx.h"
 
+#include <algorithm>
 #include <cstdint>
 
 #include <cmath>
@@ -19,7 +20,8 @@ uint64_t sim_step();  // game_hooks.cpp
 extern volatile uint32_t g_irq_pending;
 
 namespace render {
-void request_screenshot(const std::string& path);  // render_gl.cpp
+void apply_settings();
+void request_screenshot(const std::string& path);  // render_vk.cpp
 void request_capture(const std::string& dir);
 }
 
@@ -161,6 +163,17 @@ PadState update(double now) {
             } else if (op == "fpscap") {  // change the FPS cap as the settings menu would
                 config::s.fps_cap = c.args.empty() ? 0 : atoi(c.args[0].c_str());
                 LOG_INFO("script: fps cap %d", config::s.fps_cap);
+            } else if (op == "video") {  // video <scale> <msaa> [vsync]: change them as the settings menu would
+                config::s.render_scale = std::clamp((int)num(c, 0, 2), 1, 8);
+                config::s.msaa = (int)num(c, 1, 1);
+                config::s.vsync = num(c, 2, 0) != 0;
+                render::apply_settings();
+                LOG_INFO("script: scale %d, msaa %d, vsync %d", config::s.render_scale, config::s.msaa, config::s.vsync);
+            } else if (op == "window") {  // window <w> <h> [fullscreen]
+                config::s.window_width = (int)num(c, 0, 1280);
+                config::s.window_height = (int)num(c, 1, 720);
+                config::s.fullscreen = num(c, 2, 0) != 0;
+                overlay::window_changed();
             } else if (op == "menu") {  // open / close the settings menu
                 overlay::toggle();
             } else if (op == "capture") {

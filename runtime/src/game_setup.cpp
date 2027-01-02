@@ -12,11 +12,11 @@
 
 #include "config.h"
 #include "game_module.h"
-#include "gx/gl.h"
 #include "gx/render.h"
+#include "gx/vk.h"
 #include "imgui.h"
-#include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
+#include "imgui_impl_sdlrenderer3.h"
 #include "log.h"
 #include "overlay.h"
 
@@ -146,21 +146,24 @@ bool setup_window(std::string game) {
         LOG_ERR("setup: %s", SDL_GetError());
         return false;
     }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_Window* w = SDL_CreateWindow("Skate It Recomp", 760, 380, SDL_WINDOW_OPENGL);
-    SDL_GLContext gl = w ? SDL_GL_CreateContext(w) : nullptr;
-    if (!gl) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Skate It Recomp", "This PC needs a graphics driver with OpenGL 3.3.", w);
+    // Said now rather than after the setup.
+    if (std::string lacks = vk::probe(); !lacks.empty()) {
+        LOG_ERR("setup: %s", lacks.c_str());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Skate It Recomp", lacks.c_str(), nullptr);
+        return false;
+    }
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "vulkan,software");
+    SDL_Window* w = SDL_CreateWindow("Skate It Recomp", 760, 380, 0);
+    SDL_Renderer* rend = w ? SDL_CreateRenderer(w, nullptr) : nullptr;
+    if (!rend) {
+        LOG_ERR("setup: %s", SDL_GetError());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Skate It Recomp", SDL_GetError(), w);
         return false;
     }
     app_icon::apply(w);
-    SDL_GL_SetSwapInterval(1);
-    overlay::init(w, gl);
+    SDL_SetRenderVSync(rend, 1);
+    overlay::init_setup(w, rend);
     ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
-    auto clear_color = (PFNGLCLEARCOLORPROC)SDL_GL_GetProcAddress("glClearColor");
-    auto clear = (PFNGLCLEARPROC)SDL_GL_GetProcAddress("glClear");
 
     Setup setup;
     std::error_code ec;
@@ -180,7 +183,7 @@ bool setup_window(std::string game) {
         }
         setup.poll();
 
-        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         ImGui::SetNextWindowPos({0, 0});
@@ -217,15 +220,15 @@ bool setup_window(std::string game) {
         }
         ImGui::End();
         ImGui::Render();
-        clear_color(0.08f, 0.07f, 0.06f, 1);
-        clear(GL_COLOR_BUFFER_BIT);
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        SDL_GL_SwapWindow(w);
+        SDL_SetRenderDrawColor(rend, 20, 18, 15, 255);
+        SDL_RenderClear(rend);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), rend);
+        SDL_RenderPresent(rend);
         SDL_Delay(10);
     }
     setup.cancel();
     overlay::shutdown();
-    SDL_GL_DestroyContext(gl);
+    SDL_DestroyRenderer(rend);
     SDL_DestroyWindow(w);
     return setup.done;
 }

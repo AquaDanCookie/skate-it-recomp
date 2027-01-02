@@ -1,4 +1,4 @@
-// Frame blending (included by render_gl.cpp, inside its anonymous namespace).
+// Frame blending (included by render_vk.cpp, inside its anonymous namespace).
 //
 // The game simulates and draws gameplay at a fixed 60 frames a second. To show
 // more, each game frame is recorded as a list of draws and EFB copies. When
@@ -32,11 +32,10 @@ struct Op {
     uint32_t ctrl = 0;       // copy: BP 0x52
     uint32_t regs[12] = {};  // kDrawBp + kDrawXf, or kCopyBp
     uint64_t key = 0;
-    GLuint prog = 0, tex[8] = {};
+    const Pipeline* pipe = nullptr;
+    Unit unit[8];
     uint32_t copy_addr[8] = {};  // texture is the EFB copy at this address
-    uint64_t samp[8] = {};
-    uint32_t used = 0, prim = 0, count = 0;
-    GLint first = 0;
+    uint32_t prim = 0, count = 0, first = 0;
     size_t ubo = 0;
     int uni = 0, row = 0;  // uniform block; position matrix row of the first vertex
     bool persp = false, nrm = false;
@@ -114,41 +113,41 @@ double max_delay() { return g_load.rate > 0 && g_load.rate < 61 ? 18e6 : 11e6; }
 // GPU time of game frames and blended frames (timer queries, read back when
 // ready, so measuring never waits), for the log.
 struct GpuTimer {
-    static constexpr int N = 32;
-    GLuint q[N] = {};
+    static constexpr uint32_t N = 32;
+    VkQueryPool q = VK_NULL_HANDLE;
     bool pending[N] = {};
-    int next = 0;
+    uint32_t next = 0;
     bool open = false;
     double ns = 0;  // average
     void begin() {
-        if (open) return;
-        if (!q[0]) glGenQueries(N, q);
+        if (open || !vk::limits.timestampComputeAndGraphics) return;
+        if (!q) {
+            VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+            qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
+            qi.queryCount = N * 2;
+            if (!vk::check(vkCreateQueryPool(vk::device, &qi, nullptr, &q), "creating a query pool")) return;
+        }
         if (pending[next]) return;  // GPU far behind: skip this one
-        glBeginQuery(GL_TIME_ELAPSED, q[next]);
+        vkResetQueryPool(vk::device, q, next * 2, 2);
+        vkCmdWriteTimestamp2(vk::cmd(), VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, q, next * 2);
         open = true;
     }
     void end() {
         if (!open) return;
-        glEndQuery(GL_TIME_ELAPSED);
+        vkCmdWriteTimestamp2(vk::cmd(), VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, q, next * 2 + 1);
         open = false;
         pending[next] = true;
         next = (next + 1) % N;
     }
     void collect() {
-        for (int i = 0; i < N; i++) {
+        for (uint32_t i = 0; i < N; i++) {
             if (!pending[i]) continue;
-            GLuint ready = 0, v = 0;
-            glGetQueryObjectuiv(q[i], GL_QUERY_RESULT_AVAILABLE, &ready);
-            if (!ready) continue;
-            glGetQueryObjectuiv(q[i], GL_QUERY_RESULT, &v);
+            uint64_t v[2];
+            if (vkGetQueryPoolResults(vk::device, q, i * 2, 2, sizeof(v), v, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) continue;
             pending[i] = false;
-            ns = ns == 0 ? (double)v : ns + ((double)v - ns) * 0.1;
+            double took = (double)(v[1] - v[0]) * vk::limits.timestampPeriod;
+            ns = ns == 0 ? took : ns + (took - ns) * 0.1;
         }
-    }
-    int waiting() const {
-        int n = 0;
-        for (bool p : pending) n += p;
-        return n;
     }
 };
 GpuTimer g_gpu_main, g_gpu_blend;
@@ -165,18 +164,17 @@ void begin_if_needed() {
     if (g_recording) g_gpu_main.begin();
 }
 
-void record_draw(GLuint prog, uint32_t prim, uint32_t count, GLint first, uint32_t used, bool nrm, const GeoEntry* geo,
+void record_draw(const Pipeline& pipe, uint32_t prim, uint32_t count, uint32_t first, bool nrm, const GeoEntry* geo,
                  const shadergen::VSKey& vs) {
     begin_if_needed();
     if (!g_recording) return;
     Op op;
     for (int i = 0; i < kNumDrawBp; i++) op.regs[i] = bp(kDrawBp[i]);
     for (int i = 0; i < 4; i++) op.regs[kNumDrawBp + i] = xf(kDrawXf[i]);
-    op.prog = prog;
+    op.pipe = &pipe;
     op.prim = prim;
     op.count = count;
     op.first = first;
-    op.used = used;
     op.nrm = nrm;
     op.geo = geo != nullptr;
     for (uint32_t i = 0; i < vs.num_texgens; i++) {
@@ -186,15 +184,12 @@ void record_draw(GLuint prog, uint32_t prim, uint32_t count, GLint first, uint32
     }
     op.persp = !(xf(0x1026) & 1);
     op.row = std::min<int>(geo ? geo->row : g_verts[0].mtx[0], 60);
-    uint64_t h = (uint64_t)prog << 40 ^ (uint64_t)count << 8 ^ prim << 4 ^ (op.persp ? 1 : 0);
+    uint64_t h = (uint64_t)pipe.id << 40 ^ (uint64_t)count << 8 ^ prim << 4 ^ (op.persp ? 1 : 0);
     for (int m = 0; m < 8; m++) {
-        if (!(used & (1u << m))) continue;
-        op.tex[m] = g_gl.tex[m];
-        if (g_gl.tex[m] == g_map_tex[m]) {  // (not replaced by a button prompt)
-            op.samp[m] = g_map_samp[m];
-            op.copy_addr[m] = g_map_copy[m];
-        }
-        h = (h ^ (op.copy_addr[m] ? op.copy_addr[m] : op.tex[m]) ^ (uint64_t)m << 56) * 0x100000001B3ull;
+        if (!(pipe.maps & (1u << m))) continue;
+        op.unit[m] = g_unit[m];
+        if (g_unit[m].tex == g_map_tex[m]) op.copy_addr[m] = g_map_copy[m];  // (not replaced by a button prompt)
+        h = (h ^ (op.copy_addr[m] ? op.copy_addr[m] : (uint64_t)(uintptr_t)op.unit[m].tex) ^ (uint64_t)m << 56) * 0x100000001B3ull;
         h ^= h >> 31;
     }
     op.key = h;
@@ -486,12 +481,10 @@ void replay(float a, CopyTex& out) {
     for (int i = 0; i < 4; i++) saved_xf[i] = xf(kDrawXf[i]);
     static std::vector<HostVertex> tmp;
     static UniformData u;
-    invalidate_gl_cache();
     int last_uni = -1, last_prev = -1, last_ref = -1;
     uint32_t last_pos = 0;
     Op::Mode last_mode = Op::AS_IS;
     size_t blended_off = 0;
-    size_t bound = ~(size_t)0;
     for (const Op& op : g_cur.ops) {
         if (op.copy) {
             for (int i = 0; i < kNumCopyBp; i++) gx::state.bp[kCopyBp[i]] = op.regs[i];
@@ -502,20 +495,12 @@ void replay(float a, CopyTex& out) {
         }
         for (int i = 0; i < kNumDrawBp; i++) gx::state.bp[kDrawBp[i]] = op.regs[i];
         for (int i = 0; i < 4; i++) gx::state.xf[kDrawXf[i]] = op.regs[kNumDrawBp + i];
-        if (g_gl.fbo != g_efb.fbo) {
-            glBindFramebuffer(GL_FRAMEBUFFER, g_efb.fbo);
-            g_gl.fbo = g_efb.fbo;
-        }
-        if (g_gl.prog != op.prog) {
-            glUseProgram(op.prog);
-            g_gl.prog = op.prog;
-        }
         size_t off = op.ubo;
         if (op.mode != Op::AS_IS) {
             int pu = op.mode == Op::MATCHED ? g_prev.ops[(size_t)op.prev].uni : -1;
             if (op.uni != last_uni || pu != last_prev || op.mode != last_mode || op.pos_mtx != last_pos || op.shadow_ref != last_ref) {
                 blend_uniforms(u, op, a);
-                blended_off = g_ustream.put(&u, sizeof(u), (size_t)g_ubo_align);
+                blended_off = g_ustream.put(&u, sizeof(u), g_ubo_align);
                 last_uni = op.uni;
                 last_pos = op.pos_mtx;
                 last_ref = op.shadow_ref;
@@ -524,30 +509,15 @@ void replay(float a, CopyTex& out) {
             }
             off = blended_off;
         }
-        if (off != bound) {
-            glBindBufferRange(GL_UNIFORM_BUFFER, 0, g_ustream.buf, (GLintptr)off, sizeof(UniformData));
-            bound = off;
-        }
+        Unit unit[8];
         for (int m = 0; m < 8; m++) {
-            if (!(op.used & (1u << m))) continue;
-            GLuint tex = op.tex[m];
-            if (op.copy_addr[m]) {
-                auto it = g_tex_copies.find(op.copy_addr[m]);
-                if (it != g_tex_copies.end()) tex = it->second.tex;
-            }
-            bind_unit_tex(m, tex);
-            if (op.samp[m] && g_tex_params[tex] != op.samp[m]) {
-                if (g_gl.active != m) {
-                    glActiveTexture(GL_TEXTURE0 + (GLenum)m);
-                    g_gl.active = m;
-                }
-                apply_sampler(tex, op.samp[m]);
-            }
+            if (!(op.pipe->maps & (1u << m))) continue;
+            unit[m] = op.unit[m];
+            if (!op.copy_addr[m]) continue;
+            auto it = g_tex_copies.find(op.copy_addr[m]);
+            if (it != g_tex_copies.end()) unit[m].tex = it->second.tex;
         }
-        apply_scissor_viewport();
-        apply_pipeline_state();
-        bind_vao(op.geo ? g_geo_vao : g_vao);
-        GLint first = op.first;
+        uint32_t first = op.first;
         if (op.skin) {
             const HostVertex* v1 = &g_cur.verts[(size_t)op.verts];
             const HostVertex* v0 = &g_prev.verts[(size_t)g_prev.ops[(size_t)op.prev].verts];
@@ -562,14 +532,13 @@ void replay(float a, CopyTex& out) {
                 const float* p = v0[i].pos;
                 for (int k = 0; k < 12; k++) o[k] = p[k] + (o[k] - p[k]) * a;
             }
-            first = (GLint)(g_vstream.put(tmp.data(), op.count * sizeof(HostVertex), sizeof(HostVertex)) / sizeof(HostVertex));
+            first = (uint32_t)(g_vstream.put(tmp.data(), op.count * sizeof(HostVertex), sizeof(HostVertex)) / sizeof(HostVertex));
         }
-        draw_range(op.prim, first, op.count);
+        efb_pass();
+        emit({op.pipe, off, unit, op.geo, op.prim, first, op.count});
     }
     memcpy(gx::state.bp, saved_bp, sizeof(saved_bp));
     for (int i = 0; i < 4; i++) gx::state.xf[kDrawXf[i]] = saved_xf[i];
-    invalidate_gl_cache();
-    g_uni_dirty = true;  // another uniform range is bound now
 }
 
 // SKATEIT_LOG_SKATER=file: the skater in every frame shown: time, position (of
@@ -601,6 +570,9 @@ void log_skater(double at_ns, float a) {
     fprintf(f, "%.6f %.4f %.4f %.4f %d %d %d %u %.3f %llu\n", at_ns / 1e9, pos[0], pos[1], pos[2], blended, jumps, lost, worst, a,
             (unsigned long long)sim_step());
 }
+
+// The EFB was replaced: what was recorded for the old one is not repeated.
+void drop_recording() { g_recording = false; }
 
 // ---- a game frame is complete ----
 
@@ -684,7 +656,6 @@ void show_real(CopyTex* real, double at, double content) {
     CopyTex* c = output::acquire();
     if (!c) return;
     std::swap(c->tex, real->tex);
-    std::swap(c->fbo, real->fbo);
     std::swap(c->w, real->w);
     std::swap(c->h, real->h);
     std::swap(c->pw, real->pw);

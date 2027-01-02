@@ -21,7 +21,7 @@ Notes on how the recompilation works and on debugging it. The
   - **Audio**: the AX DSP microcode is replaced by a native mixer that
     interprets AX command lists (ADPCM/PCM, sample-rate conversion,
     envelopes, aux sends) (`runtime/src/ax_hle.cpp`).
-  - **Graphics**: the GX command processor feeds an OpenGL 3.3 renderer with
+  - **Graphics**: the GX command processor feeds a Vulkan 1.3 renderer with
     generated shaders for the transform unit and TEV, texture decoding,
     EFB copies and XFB presentation (`runtime/src/gx/`).
 
@@ -57,10 +57,9 @@ the game speed stays right.
 Level geometry that doesn't change is kept decoded in video memory; its source
 data is compared every frame.
 
-Against stutters: shaders are compiled by a separate thread with its own GL
-context, and the ones used so far are remembered in `shaders.cache` (next to
-`skateit.ini`, built on your PC while playing; safe to delete) and prepared when
-the game starts. A material seen for the first time during skating may appear a
+Against stutters: shaders and pipelines are built by background threads, and the
+ones used so far are remembered in `shaders.cache` (next to `skateit.ini`, built
+on your PC while playing; safe to delete) and prepared when the game starts. A material seen for the first time during skating may appear a
 few frames late instead of stopping the game. Disc reads run on their own
 thread, and the process raises its priority a little where the system allows it.
 
@@ -77,6 +76,22 @@ GPU running beside the CPU. The game thread keeps an instant "virtual GPU" for
 everything it can observe (FIFO pointers, breakpoints, watermarks and the
 draw-done / token commands, delivered once the render thread has executed up
 to them). `SKATEIT_GX_SYNC=1` runs everything on the game thread instead.
+
+## Vulkan
+
+`runtime/src/gx/vk.cpp` sets up the device and holds what every part needs: memory
+(Vulkan Memory Allocator), images and their layouts, command buffers, and
+compiling the generated GLSL with glslang. `render_vk.cpp` translates GX state.
+
+- The render thread records draws and submits them at EFB copies and at the end
+  of a frame. Each submission has a number on a timeline semaphore; buffers,
+  images and command buffers are reused or freed once the GPU has reached it.
+- A pipeline is a pair of generated shaders plus blending, written channels and
+  the kind of primitive. Depth test, culling, viewport and scissor are dynamic.
+- Vertices, uniform blocks and uploads go through permanently mapped ring buffers.
+  Uploads run in a command buffer ahead of the draws of the same submission.
+- The output thread has the swapchain and, where the GPU offers two, its own queue.
+  Without VSync it asks for immediate presentation (mailbox on Wayland).
 
 ## Menus and prompts
 
@@ -229,6 +244,9 @@ Useful options and switches:
 | `SKATEIT_LOG_SHOWN=file` | For every blended frame: when it went to the screen, when it was due, the game time it shows (steps), frames skipped so far, duration of the swap and how late the GPU was (ms) |
 | `SKATEIT_LOG_CAMERA=file` | Writes time, camera position and view direction for every gameplay frame shown (speed and smoothness checks) |
 | `SKATEIT_DEBUG_PACING=1` | Logs simulation steps per second and the resulting game speed (100% = original) every 10 s of skating |
+| `SKATEIT_VK_VALIDATE=1` | Loads the Vulkan validation layer (has to be installed) and logs what it reports |
+| `SKATEIT_VK_BASIC=1` | Uses only what every supported GPU has: one queue, 32-bit float depth (as on AMD), no logic operations |
+| `SKATEIT_GPU=<name>` | Uses the graphics card whose name contains this text instead of the fastest kind |
 | `SKATEIT_GX_SYNC=1` | Execute GX on the game thread (no render thread) |
 | `SKATEIT_DEBUG_TEXOFF=<mask>` | Texture maps in the bit mask read as white (find which TEV stage causes an artifact) |
 | `SKATEIT_DEBUG_NOCULL`, `_NODEPTH`, `_FLAT` | Renderer debugging (no culling / no depth test / depth-shaded geometry) |

@@ -39,9 +39,9 @@ static uint16_t pe_regs16[0x40] = {};
 // ---------------------------------------------------------------------------
 // GPU thread.
 //
-// The command stream is executed on a separate render thread that owns the GL
-// context, like a real GP running alongside the CPU: vertex conversion, GL
-// calls and EFB copies no longer take time from the game thread.
+// The command stream is executed on a separate render thread, like a real GP
+// running alongside the CPU: vertex conversion, recording for Vulkan and EFB
+// copies no longer take time from the game thread.
 //
 // The game thread keeps an instant "virtual GP" for everything the CPU can
 // observe: FIFO read pointer, breakpoint and watermarks, and a state-only

@@ -59,7 +59,7 @@ void dump() {
     size_t n = std::min(g_count.load(), kMax);
     // "<tid> <absolute address>"; the executable's load base is on the first
     // line and the process maps are written next to the file (.maps) so
-    // samples in shared libraries (GL driver, libc) can be attributed too.
+    // samples in shared libraries (graphics driver, libc) can be attributed too.
     fprintf(f, "base %lx main %u\n", (unsigned long)g_base, (unsigned)getpid());
     for (size_t i = 0; i < n; i++) fprintf(f, "%u %lx %x\n", g_tids[i], (unsigned long)g_samples[i], g_gthr[i]);
     fclose(f);
@@ -84,7 +84,7 @@ struct Init {
 } g_init;
 }  // namespace
 
-// Libraries loaded with the GL context (driver) are unloaded again by exit:
+// Libraries loaded with the graphics driver are unloaded again by exit:
 // snapshot the maps once they are in.
 namespace profiler {
 void snapshot_maps() {

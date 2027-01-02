@@ -34,7 +34,7 @@ struct FSKey {
     bool operator==(const FSKey&) const = default;
 };
 
-// std140 uniform block shared by all programs (binding 0).
+// std140 uniform block shared by all shaders (set 0, binding 0).
 struct alignas(16) UniformData {
     float xf_mtx[64][4];
     float xf_nrm[32][4];
@@ -63,7 +63,7 @@ struct alignas(16) UniformData {
 std::string vertex_shader(const VSKey& k);
 std::string fragment_shader(const FSKey& k);
 
-// Vertex attribute locations.
+// Vertex attribute locations (A_TEX0-3: two texture coordinates each).
 enum Attr { A_POS, A_NRM, A_BINRM, A_TANGENT, A_COL0, A_COL1, A_MTX0, A_MTX1, A_MTX2, A_TEX0 };
 
 }  // namespace shadergen
